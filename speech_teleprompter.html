@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presentation Speech — Ceramic Cores</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@300;400;600&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --navy: #0D1B2A;
+    --mid: #1B3A5C;
+    --steel: #2E6DA4;
+    --amber: #E8A020;
+    --cream: #F5F0E8;
+    --white: #FFFFFF;
+    --muted: #8A9BB0;
+    --green: #2D8A4E;
+    --red: #C0392B;
+    --bg: #0A1520;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--cream);
+    font-family: 'Source Sans 3', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(10,21,32,0.96);
+    backdrop-filter: blur(10px);
+    border-bottom: 2px solid var(--amber);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; height: 56px;
+  }
+  #topbar .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 14px; color: var(--amber); letter-spacing: 2px; text-transform: uppercase;
+  }
+  #timer-display {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px; color: var(--white); font-weight: 600;
+    min-width: 80px; text-align: center;
+  }
+  #timer-display.warning { color: #F97316; }
+  #timer-display.danger  { color: var(--red); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  .topbar-controls { display: flex; gap: 10px; align-items: center; }
+  .ctrl-btn {
+    background: var(--mid); border: 1px solid var(--steel); color: var(--cream);
+    padding: 5px 14px; border-radius: 4px; cursor: pointer; font-size: 13px;
+    font-family: 'Source Sans 3', sans-serif; transition: all 0.2s;
+  }
+  .ctrl-btn:hover { background: var(--steel); color: var(--white); }
+  .ctrl-btn.active { background: var(--amber); color: var(--navy); border-color: var(--amber); font-weight: 600; }
+
+  /* ── PROGRESS BAR ── */
+  #progress-rail {
+    position: fixed; top: 56px; left: 0; right: 0; height: 4px;
+    background: var(--mid); z-index: 99;
+  }
+  #progress-fill {
+    height: 100%; background: var(--amber);
+    transition: width 0.4s ease; width: 10%;
+  }
+
+  /* ── SLIDE DOTS ── */
+  #slide-nav {
+    position: fixed; top: 64px; left: 0; right: 0;
+    display: flex; justify-content: center; gap: 8px; padding: 8px 0;
+    background: rgba(10,21,32,0.85); backdrop-filter: blur(6px); z-index: 98;
+  }
+  .dot {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--mid); border: 2px solid transparent;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    transition: all 0.25s; font-family: 'JetBrains Mono', monospace;
+  }
+  .dot:hover { border-color: var(--steel); color: var(--white); }
+  .dot.active { background: var(--amber); color: var(--navy); border-color: var(--amber); }
+  .dot.done { background: #1a3a28; border-color: var(--green); color: var(--green); }
+
+  /* ── MAIN LAYOUT ── */
+  #main {
+    display: grid;
+    grid-template-columns: 280px 1fr 240px;
+    gap: 0;
+    margin-top: 112px;
+    min-height: calc(100vh - 112px);
+  }
+
+  /* ── LEFT SIDEBAR ── */
+  #sidebar {
+    background: #0c1822;
+    border-right: 1px solid #1e3448;
+    padding: 20px 16px;
+    overflow-y: auto;
+    max-height: calc(100vh - 112px);
+    position: sticky; top: 112px;
+  }
+  #sidebar h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 11px; color: var(--amber); text-transform: uppercase;
+    letter-spacing: 2px; margin-bottom: 14px;
+  }
+  .slide-thumb {
+    padding: 10px 12px; border-radius: 6px; margin-bottom: 6px;
+    cursor: pointer; border: 1px solid transparent;
+    transition: all 0.2s;
+  }
+  .slide-thumb:hover { background: var(--mid); border-color: var(--steel); }
+  .slide-thumb.active { background: #1a2f44; border-color: var(--amber); }
+  .slide-thumb.done { border-left: 3px solid var(--green); }
+  .thumb-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--muted); margin-bottom: 3px;
+  }
+  .thumb-title {
+    font-size: 12px; color: var(--cream); font-weight: 600; line-height: 1.3;
+  }
+  .thumb-time {
+    font-size: 10px; color: var(--muted); margin-top: 3px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ── SPEECH CONTENT ── */
+  #content {
+    padding: 32px 40px;
+    overflow-y: auto;
+    max-height: calc(100vh - 112px);
+  }
+
+  .slide-header {
+    display: flex; align-items: flex-start; gap: 16px;
+    margin-bottom: 24px; padding-bottom: 18px;
+    border-bottom: 1px solid #1e3448;
+  }
+  .slide-badge {
+    background: var(--amber); color: var(--navy);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    padding: 4px 10px; border-radius: 3px;
+    white-space: nowrap; margin-top: 4px;
+  }
+  .slide-title-big {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px; color: var(--white); line-height: 1.25;
+  }
+  .slide-subtitle {
+    font-size: 13px; color: var(--muted); margin-top: 4px;
+  }
+
+  /* Speech text */
+  .speech-block {
+    margin-bottom: 22px;
+    animation: fadeIn 0.35s ease;
+  }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:translateY(0)} }
+
+  .speech-p {
+    font-size: 17px; line-height: 1.85; color: #d4cfc8;
+    font-weight: 300;
+  }
+  .speech-p .hl { color: var(--amber); font-weight: 600; }
+  .speech-p .hl-g { color: #4ade80; font-weight: 600; }
+  .speech-p .hl-r { color: #f87171; font-weight: 600; }
+  .speech-p .hl-b { color: #60a5fa; font-weight: 600; }
+
+  /* Cue tags */
+  .cue {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #1a3a28; border: 1px solid var(--green);
+    color: #4ade80; font-size: 11px; padding: 2px 8px; border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace; font-weight: 600;
+    vertical-align: middle; margin: 0 3px;
+  }
+  .cue.pause {
+    background: #2d1f0e; border-color: var(--amber); color: var(--amber);
+  }
+  .cue.question {
+    background: #1e1b4b; border-color: #818cf8; color: #a5b4fc;
+  }
+  .cue.emphasis {
+    background: #3b0f0f; border-color: var(--red); color: #fca5a5;
+  }
+
+  .divider {
+    height: 1px; background: #1e3448; margin: 22px 0;
+  }
+
+  /* Interaction box */
+  .interact-box {
+    background: #0f2035; border: 1px solid var(--steel);
+    border-left: 4px solid var(--steel);
+    border-radius: 6px; padding: 14px 18px; margin: 18px 0;
+  }
+  .interact-box .ib-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--steel); font-weight: 600; margin-bottom: 8px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .interact-box .ib-text {
+    font-size: 15px; color: var(--cream); font-style: italic; line-height: 1.6;
+  }
+
+  .question-box {
+    background: #12112a; border: 1px solid #4f46e5;
+    border-left: 4px solid #6366f1;
+    border-radius: 6px; padding: 14px 18px; margin: 18px 0;
+  }
+  .question-box .ib-label { color: #818cf8; }
+  .question-box .ib-text { color: #c7d2fe; }
+
+  /* Navigation */
+  #nav-footer {
+    position: fixed; bottom: 0; left: 280px; right: 240px;
+    background: rgba(10,21,32,0.97);
+    border-top: 1px solid #1e3448;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 32px; z-index: 97;
+  }
+  .nav-btn {
+    background: var(--mid); border: 1px solid var(--steel);
+    color: var(--cream); padding: 8px 22px; border-radius: 5px;
+    cursor: pointer; font-size: 14px; font-family: 'Source Sans 3', sans-serif;
+    transition: all 0.2s; display: flex; align-items: center; gap: 8px;
+  }
+  .nav-btn:hover { background: var(--steel); }
+  .nav-btn:disabled { opacity: 0.3; cursor: default; }
+  .nav-btn.primary { background: var(--amber); color: var(--navy); border-color: var(--amber); font-weight: 600; }
+  .nav-btn.primary:hover { background: #f5b53a; }
+
+  #slide-counter { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--muted); }
+
+  /* ── RIGHT PANEL ── */
+  #right-panel {
+    background: #0c1822; border-left: 1px solid #1e3448;
+    padding: 20px 16px;
+    overflow-y: auto; max-height: calc(100vh - 112px);
+    position: sticky; top: 112px;
+  }
+  #right-panel h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 11px; color: var(--amber); text-transform: uppercase;
+    letter-spacing: 2px; margin-bottom: 14px;
+  }
+
+  .tip-card {
+    background: #0f2035; border: 1px solid #1e3448; border-radius: 6px;
+    padding: 12px; margin-bottom: 10px;
+  }
+  .tip-card .tip-icon { font-size: 18px; margin-bottom: 6px; }
+  .tip-card .tip-text { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .tip-card .tip-text strong { color: var(--cream); }
+
+  .time-budget {
+    background: #0f2035; border: 1px solid #1e3448; border-radius: 6px;
+    padding: 12px; margin-bottom: 14px;
+  }
+  .time-budget .tb-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 5px 0; border-bottom: 1px solid #1e3448; font-size: 12px;
+  }
+  .time-budget .tb-row:last-child { border-bottom: none; }
+  .tb-slide { color: var(--muted); }
+  .tb-dur { font-family: 'JetBrains Mono', monospace; color: var(--amber); font-size: 11px; }
+  .tb-row.active .tb-slide { color: var(--cream); font-weight: 600; }
+  .tb-row.active .tb-dur { color: var(--white); }
+
+  /* Highlight mode */
+  body.highlight-mode .speech-p { color: #555; }
+  body.highlight-mode .hl,
+  body.highlight-mode .hl-g,
+  body.highlight-mode .hl-r,
+  body.highlight-mode .hl-b { color: inherit; }
+  body.highlight-mode .speech-p .hl { color: var(--amber); }
+
+  /* Font size control */
+  #content { font-size: 17px; }
+  #content.small { font-size: 14px; }
+  #content.large { font-size: 20px; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #1e3448; border-radius: 3px; }
+
+  #teleprompter-overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 200;
+    background: #000;
+    flex-direction: column; align-items: center; justify-content: center;
+  }
+  #teleprompter-overlay.active { display: flex; }
+  #tp-text {
+    width: 80%; max-width: 900px;
+    font-size: 32px; color: #fff; line-height: 1.8;
+    text-align: center;
+    font-family: 'Source Sans 3', sans-serif; font-weight: 300;
+    overflow: hidden; max-height: 60vh;
+  }
+  #tp-controls {
+    position: fixed; bottom: 24px; display: flex; gap: 16px;
+  }
+  #tp-controls button {
+    background: #222; border: 1px solid #555; color: #fff;
+    padding: 10px 24px; border-radius: 6px; cursor: pointer; font-size: 16px;
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="logo">🎤 Presentation Speech</div>
+  <div id="timer-display">10:00</div>
+  <div class="topbar-controls">
+    <button class="ctrl-btn" id="btn-start" onclick="toggleTimer()">▶ Start Timer</button>
+    <button class="ctrl-btn" id="btn-reset" onclick="resetTimer()">↺ Reset</button>
+    <button class="ctrl-btn" id="btn-tp" onclick="toggleTeleprompter()">⟵⟶ Teleprompter</button>
+    <button class="ctrl-btn" id="btn-font-s" onclick="setFont('small')">A−</button>
+    <button class="ctrl-btn" id="btn-font-m" onclick="setFont('normal')" style="font-weight:700">A</button>
+    <button class="ctrl-btn" id="btn-font-l" onclick="setFont('large')">A+</button>
+  </div>
+</div>
+
+<!-- PROGRESS -->
+<div id="progress-rail"><div id="progress-fill"></div></div>
+
+<!-- SLIDE DOTS -->
+<div id="slide-nav">
+  <div class="dot active" onclick="goTo(0)">1</div>
+  <div class="dot" onclick="goTo(1)">2</div>
+  <div class="dot" onclick="goTo(2)">3</div>
+  <div class="dot" onclick="goTo(3)">4</div>
+  <div class="dot" onclick="goTo(4)">5</div>
+  <div class="dot" onclick="goTo(5)">6</div>
+  <div class="dot" onclick="goTo(6)">7</div>
+  <div class="dot" onclick="goTo(7)">8</div>
+  <div class="dot" onclick="goTo(8)">9</div>
+  <div class="dot" onclick="goTo(9)">10</div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- LEFT SIDEBAR -->
+  <div id="sidebar">
+    <h3>Slide Index</h3>
+    <div id="thumb-list"></div>
+  </div>
+
+  <!-- SPEECH CONTENT -->
+  <div id="content">
+    <div id="speech-panel"></div>
+    <div style="height: 80px"></div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right-panel">
+    <h3>Speaker Tips</h3>
+    <div id="tips-panel"></div>
+    <div style="height: 14px"></div>
+    <h3>Time Budget</h3>
+    <div class="time-budget" id="time-budget"></div>
+  </div>
+
+</div>
+
+<!-- NAV FOOTER -->
+<div id="nav-footer">
+  <button class="nav-btn" id="btn-prev" onclick="prevSlide()" disabled>← Previous</button>
+  <span id="slide-counter">Slide 1 of 10</span>
+  <button class="nav-btn primary" id="btn-next" onclick="nextSlide()">Next →</button>
+</div>
+
+<!-- TELEPROMPTER OVERLAY -->
+<div id="teleprompter-overlay">
+  <div id="tp-text"></div>
+  <div id="tp-controls">
+    <button onclick="tpPrev()">← Prev</button>
+    <button onclick="toggleTeleprompter()" style="background:#c0392b">✕ Exit</button>
+    <button onclick="tpNext()">Next →</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  SLIDE DATA
+// ═══════════════════════════════════════════════
+const slides = [
+  {
+    num: 1,
+    title: "Opening & Title",
+    subtitle: "Rapid Fabrication of Alumina-Based Ceramic Cores",
+    duration: "~1:00",
+    speech: `
+      <div class="speech-block">
+        <div class="interact-box">
+          <div class="ib-label">🎤 Opening Hook — Audience Engagement</div>
+          <div class="ib-text">"Quick show of hands — how many of you have ever flown on a commercial airplane?"</div>
+        </div>
+        <p class="speech-p">Good morning everyone. <span class="cue pause">PAUSE</span> Every one of those flights depends on a gas turbine engine. And inside that engine are blades spinning at temperatures exceeding a thousand degrees Celsius. What keeps them from melting? <span class="hl">Intricate internal cooling channels</span> — tiny passages carved into the blade itself, letting cool air flow through like a vascular system.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">Today, I'm going to tell you about the engineering challenge of <span class="hl">making the ceramic cores</span> that create those cooling passages — and a smarter, faster way to fabricate them. Our presentation is based on the work of <span class="hl-b">Wu, Li, Tang, Sun and Xu</span>, published in the Journal of Materials Processing Technology in 2009.</p>
+        <p class="speech-p" style="margin-top:14px">My name is Satyam Sharma. I'm presenting alongside my teammates Arnab Bhakta and Adheesh Ojha, for Dr. Ankur Goswami's course at IIT Delhi. <span class="cue pause">PAUSE & SMILE</span> Let's get into it.</p>
+      </div>
+    `,
+    tips: [
+      { icon: "👐", text: "<strong>Open with the hand-raise question.</strong> Wait for hands. It immediately creates two-way energy in the room." },
+      { icon: "🎯", text: "<strong>Slow down on 'thousand degrees Celsius.'</strong> Let the number land." },
+      { icon: "⏱", text: "Target: 60 seconds. Don't rush the hook." }
+    ]
+  },
+
+  {
+    num: 2,
+    title: "Why Do We Need a Better Process?",
+    subtitle: "The problem with injection moulding",
+    duration: "~1:10",
+    speech: `
+      <div class="speech-block">
+        <div class="question-box">
+          <div class="ib-label">💬 Rhetorical Question</div>
+          <div class="ib-text">"So if injection moulding works — why fix it?"</div>
+        </div>
+        <p class="speech-p">The answer is on this slide. Conventional injection moulding requires fabricating a <span class="hl-r">complex metal die</span> — essentially a precision mould made of steel. That takes anywhere from <span class="hl-r">15 to 25 weeks</span>, and costs <span class="hl-r">several tens of thousands of dollars</span>.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">Think about what that means in practice. You're an aerospace engineer. You want to try a new cooling geometry. You sketch it on Monday. Your prototype won't even <em>begin</em> fabrication until you've paid for a new die and waited half a year. <span class="cue pause">PAUSE</span> That's just not acceptable for modern design iteration.</p>
+        <p class="speech-p" style="margin-top:14px">On top of that, the slurry needs up to <span class="hl-r">20% binder by mass</span>, which makes the debinding step extremely delicate — you have to heat the part for <span class="hl-r">48 hours or more</span> just to burn off the binder without cracking the ceramic.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <div class="interact-box">
+          <div class="ib-label">👥 Audience Check</div>
+          <div class="ib-text">"Does anyone here have experience with prototyping timelines in manufacturing? Five months for a first prototype would be… career-ending, right?"</div>
+        </div>
+        <p class="speech-p">There had to be a better way. And that's exactly what this paper set out to find.</p>
+      </div>
+    `,
+    tips: [
+      { icon: "😤", text: "<strong>Let frustration show.</strong> The 25-week timeline is genuinely absurd — your tone should reflect that." },
+      { icon: "🧠", text: "Use the engineer-sketch-on-Monday story. Concrete relatable scenarios hit harder than numbers alone." },
+      { icon: "👥", text: "The audience check question is optional — use it if the room feels warm and responsive." }
+    ]
+  },
+
+  {
+    num: 3,
+    title: "The Hybrid Solution",
+    subtitle: "5-step SL + Gelcasting process",
+    duration: "~1:00",
+    speech: `
+      <div class="speech-block">
+        <p class="speech-p">The solution this team came up with is elegant in its simplicity. Instead of machining a metal die, <span class="hl">use a 3D-printed resin mould</span>. Instead of injection moulding with high binder, <span class="hl">use gelcasting</span> — a gentler ceramic forming route that uses just 3–4% organic binder.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">Let me walk you through the five steps you see on screen. <span class="cue pause">POINT TO SLIDE</span></p>
+        <p class="speech-p" style="margin-top:12px"><span class="hl-b">Step one</span> — design the core in CAD. <span class="hl-b">Step two</span> — use stereolithography, or SL, to rapidly print a sacrificial resin mould. <span class="hl-b">Step three</span> — cast the ceramic slurry into that mould and let it gel. <span class="hl-b">Step four</span> — freeze dry the green body. And <span class="hl-b">step five</span> — sinter it. During sintering, the resin mould simply <span class="hl">burns away</span>. No demoulding, no disassembly.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <div class="interact-box">
+          <div class="ib-label">✨ Key Insight Moment</div>
+          <div class="ib-text">"That last bit is the clever trick — the mould disappears in the furnace. So you can make geometries that would be physically impossible to demould any other way."</div>
+        </div>
+      </div>
+    `,
+    tips: [
+      { icon: "✋", text: "<strong>Point at each step</strong> on the slide as you name it. Physical gestures anchor verbal content." },
+      { icon: "🔥", text: "The 'burns away' moment is memorable. Slow down, pause after it." },
+      { icon: "⏱", text: "This is a bridging slide — keep it snappy. 60 seconds max." }
+    ]
+  },
+
+  {
+    num: 4,
+    title: "From Digital to Physical: The SL Mold",
+    subtitle: "CAD → SL Resin Mold",
+    duration: "~1:00",
+    speech: `
+      <div class="speech-block">
+        <p class="speech-p">Here's where it starts to look real. On the left — the CAD model of the ceramic core with its remarkably complex geometry. On the right — <span class="hl">the actual printed resin mould</span>, fabricated using the SPS 450B stereolithography machine at Xi'an Jiaotong University.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">A few details worth noting. The mould is designed as a <span class="hl">single integral piece</span> — no parting line, no seam to misalign. The CAD model was sliced into layers just <span class="hl">0.05 mm thick</span> — that's thinner than a human hair. The resin used is <span class="hl-b">Somos 14120</span> from DSM, chosen specifically because it burns cleanly below 600°C, leaving no residue that could contaminate the ceramic.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">Notice the <span class="hl">bottom gating system</span> — that funnel-like structure. It's designed so the slurry fills from the bottom up under gravity, preventing air traps in the intricate internal passages. <span class="cue pause">PAUSE</span> Small design decisions like this are what separate a working prototype from a failed one.</p>
+        <div class="interact-box">
+          <div class="ib-label">🔍 Invite Curiosity</div>
+          <div class="ib-text">"If anyone wants to look closer at the mould geometry after the talk, I'm happy to pull up a higher-resolution image."</div>
+        </div>
+      </div>
+    `,
+    tips: [
+      { icon: "🖼", text: "<strong>Gesture to both images</strong> — left for CAD, right for physical mould." },
+      { icon: "📏", text: "'Thinner than a human hair' is a relatable scale comparison. Use it deliberately." },
+      { icon: "💡", text: "The gating system detail shows depth of knowledge. Don't skip it." }
+    ]
+  },
+
+  {
+    num: 5,
+    title: "What's in the Slurry?",
+    subtitle: "Slurry composition & gelcasting additives",
+    duration: "~1:00",
+    speech: `
+      <div class="speech-block">
+        <div class="question-box">
+          <div class="ib-label">💬 Engagement Question</div>
+          <div class="ib-text">"Has anyone here worked with ceramic slurries before, even in a lab context?"</div>
+        </div>
+        <p class="speech-p">The slurry is where the materials science lives. <span class="cue pause">POINT TO DONUT CHART</span> The powder mix is predominantly alumina — <span class="hl">75% coarse particles</span> at 25 micrometres and <span class="hl">16% fine particles</span> at 5 micrometres. Using two sizes is a classic packing trick — the fine particles fill the gaps between the coarse ones, getting you a denser final body.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">Then there are the mineralizers — <span class="hl">4% magnesium oxide</span> and <span class="hl">5% yttrium oxide</span>. We'll come back to what MgO does in the sintering stage — it's one of the key innovations of this paper.</p>
+        <p class="speech-p" style="margin-top:14px">The gelcasting chemistry itself involves acrylamide as the monomer and MBAM as a cross-linker, in a 24:1 ratio. When the initiator and catalyst are added, the slurry <span class="hl">polymerises in place</span> — locking the ceramic particles in a three-dimensional polymer network. The result: a solid green body with good strength and only <span class="hl-g">3–4% organic binder</span> — compared to 20% for injection moulding.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">The final slurry reaches <span class="hl">55 volume percent solids</span> while keeping viscosity at just <span class="hl">0.735 Pascal-seconds</span> — low enough to flow into every corner of that complex mould.</p>
+      </div>
+    `,
+    tips: [
+      { icon: "🧪", text: "<strong>The two-size packing trick</strong> is intuitive — pause and let it sink in. Maybe mime large and small circles with your hands." },
+      { icon: "🔮", text: "When you mention MgO, say 'we'll come back to this' — it builds anticipation for slide 7." },
+      { icon: "📊", text: "Point at the donut chart and the additives table as you reference them." }
+    ]
+  },
+
+  {
+    num: 6,
+    title: "The Drying Problem & Freeze-Drying Fix",
+    subtitle: "From 2.0% → 0.25% shrinkage",
+    duration: "~1:10",
+    speech: `
+      <div class="speech-block">
+        <p class="speech-p">Here's where things get physically interesting. You've got a wet ceramic green body sitting inside a rigid resin mould. You need to dry it. And drying causes <span class="hl-r">shrinkage</span>. But the mould is rigid. So the shrinkage gets <span class="hl-r">constrained</span>. And constrained shrinkage means <span class="hl-r">internal stress</span>. And stress means <span class="hl-r">cracks</span>. <span class="cue pause">PAUSE</span></p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p"><span class="cue emphasis">LOOK AT CHART</span> The bar chart on the left tells the whole story. Conventional air drying gives you about <span class="hl-r">2.0% shrinkage</span>. And you can see the cracked specimen — the crack appearing right at the narrowest cross-section, which is exactly where the stress concentrates.</p>
+        <p class="speech-p" style="margin-top:14px">Freeze drying brings that down to <span class="hl-g">0.25%</span>. The reason is beautiful in its physics. In air drying, as water evaporates, you get a liquid-vapour interface inside the pores. The <span class="hl">surface tension at that interface</span> — the capillary force — pulls the pore walls together, driving shrinkage.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">In freeze drying, the water is first frozen to ice crystals — you can see those as the bright shapes under the polarised light microscope on the right. Then, the ice <span class="hl">sublimes directly to vapour</span> under vacuum. No liquid phase. No liquid-vapour interface. No capillary force. The pores left behind by the ice crystals actually occupy space, offsetting the shrinkage.</p>
+        <div class="interact-box">
+          <div class="ib-label">💡 Analogy for the Audience</div>
+          <div class="ib-text">"It's the same reason freeze-dried coffee dissolves so easily — the porous structure is preserved rather than collapsed. Here, that same principle saves a ceramic core from cracking."</div>
+        </div>
+      </div>
+    `,
+    tips: [
+      { icon: "🎭", text: "<strong>The stress-chain buildup</strong> (shrinkage → constraint → stress → cracks) is rhythmic. Deliver it like a drumbeat, each word landing." },
+      { icon: "☕", text: "The freeze-dried coffee analogy is relatable and unexpected. Enjoy the moment." },
+      { icon: "🔬", text: "Point at the microscopy images — they're visually striking and unfamiliar to most audiences." }
+    ]
+  },
+
+  {
+    num: 7,
+    title: "Controlling Sintering Shrinkage with MgO",
+    subtitle: "The spinel reaction — Al₂O₃ + MgO → MgAl₂O₄",
+    duration: "~1:00",
+    speech: `
+      <div class="speech-block">
+        <p class="speech-p">Now remember I promised we'd come back to magnesium oxide. <span class="cue pause">PAUSE</span> Here's where it earns its place in the recipe.</p>
+        <p class="speech-p" style="margin-top:14px">During sintering, ceramic particles bond together and the body <span class="hl-r">densifies</span> — it gets denser, which means it gets <span class="hl-r">smaller</span>. For the control specimen with no MgO, sintering shrinkage was <span class="hl-r">2.1%</span>. The core literally tears itself apart. You can see the failed piece on the slide.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">The fix is a chemical reaction. At temperatures between 900 and 1400°C, alumina reacts with magnesium oxide to form <span class="hl">magnesium aluminate spinel, MgAl₂O₄</span>. And here's the key — that reaction is accompanied by a <span class="hl">linear expansion of 2.45%</span>. The spinel literally pushes back against the densification shrinkage.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p"><span class="cue emphasis">POINT TO BAR CHART</span> With 2 wt% MgO, shrinkage drops to 0.60%. With <span class="hl-g">4 wt% MgO</span>, it drops to just <span class="hl-g">0.25%</span>. You can't just keep adding MgO indefinitely though — excess spinel reduces surface activity and slows sintering. <span class="hl">4% is the sweet spot.</span></p>
+        <div class="interact-box">
+          <div class="ib-label">🧪 Chemistry Moment</div>
+          <div class="ib-text">"What we're doing here is essentially using a controlled chemical expansion to cancel out a mechanical contraction. It's chemistry working as an engineering tool."</div>
+        </div>
+      </div>
+    `,
+    tips: [
+      { icon: "⚗️", text: "<strong>Write the reaction</strong> on an imaginary whiteboard with your hand if you feel confident. It's short enough: Al₂O₃ + MgO → MgAl₂O₄." },
+      { icon: "⚖️", text: "'Chemistry as an engineering tool' is a quotable framing. Deliver it deliberately." },
+      { icon: "👁", text: "Let the three-bar chart breathe — people need a moment to read 2.1% → 0.60% → 0.25%." }
+    ]
+  },
+
+  {
+    num: 8,
+    title: "Optimising the Sintering Process",
+    subtitle: "Temperature, hold time & heating rate",
+    duration: "~0:50",
+    speech: `
+      <div class="speech-block">
+        <p class="speech-p">Material composition gets you part of the way. But the <span class="hl">sintering process parameters</span> take you the rest of the way. The team investigated three variables: temperature, holding time, and heating rate.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p"><span class="cue emphasis">POINT TO LEFT CHART</span> Temperature: shrinkage climbs steeply above 1550°C. At 1600°C it exceeds 1% — unacceptable. <span class="hl">1550°C is the optimum</span>. It's high enough to densify but low enough to stay in the safe zone where MgAl₂O₄ formation is complete.</p>
+        <p class="speech-p" style="margin-top:14px"><span class="cue emphasis">POINT TO RIGHT CHART</span> Heating rate is perhaps the most counterintuitive result. A <span class="hl">faster heating rate gives less shrinkage</span>. The reason: rapid heating limits grain growth time — smaller grains pack more efficiently and produce less shrinkage per unit of densification.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">So the final optimised recipe shown at the bottom is: <span class="hl-g">1550°C peak, 4-hour hold, 360–540°C per hour heating rate</span>. That gives sintering shrinkage below <span class="hl-g">0.50%</span> and a sintering qualified rate of up to <span class="hl-g">90%</span>.</p>
+      </div>
+    `,
+    tips: [
+      { icon: "📈", text: "<strong>Point explicitly</strong> to each chart as you reference it. Don't assume the audience is following." },
+      { icon: "🤔", text: "'Counterintuitive' signals to the audience that something interesting is coming — say it with a slight raise of your voice." },
+      { icon: "⏱", text: "This slide is slightly shorter — 50 seconds. You've built momentum; keep it crisp." }
+    ]
+  },
+
+  {
+    num: 9,
+    title: "SL-Gelcasting vs. Injection Moulding",
+    subtitle: "Process comparison & time savings",
+    duration: "~1:00",
+    speech: `
+      <div class="speech-block">
+        <p class="speech-p">So let's put the two processes side by side. <span class="cue pause">POINT TO FLOW DIAGRAM</span> The top row is injection moulding. That first box alone — metal die design and manufacture — takes <span class="hl-r">75 to 125 days</span>. Total: roughly <span class="hl-r">79 to 131 days</span> from design to finished part.</p>
+        <p class="speech-p" style="margin-top:14px">The bottom row is the new SL-gelcasting route. Resin mold design and rapid prototyping by SL — <span class="hl-g">5 to 10 days</span>. Total: <span class="hl-g">10 to 18 days</span>.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <div class="interact-box">
+          <div class="ib-label">📊 Impact Moment — Let the Numbers Speak</div>
+          <div class="ib-text">"That's an 8× speed improvement. If injection moulding were a semester, SL-gelcasting would be a week. Same end product."</div>
+        </div>
+        <p class="speech-p">The table below reinforces every dimension of this advantage — cost, binder content, debinding complexity. The new method wins on every metric <em>except</em> one: it is not suited for mass production. For high volumes, injection moulding is still the right tool. But for <span class="hl">rapid development, customisation, and small batches</span>, this method is transformative.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">And that, in an industry that is increasingly moving towards <span class="hl">single-crystal blade customisation</span> and short-run production, matters enormously.</p>
+      </div>
+    `,
+    tips: [
+      { icon: "⏳", text: "<strong>Pause after '10 to 18 days.'</strong> Let the audience compute the comparison themselves first." },
+      { icon: "🎯", text: "The semester-vs-week analogy is punchy. Deliver it and immediately move on — don't overexplain it." },
+      { icon: "⚖️", text: "Acknowledging the method's limitation (mass production) builds credibility. Don't skip it." }
+    ]
+  },
+
+  {
+    num: 10,
+    title: "Key Takeaways & Close",
+    subtitle: "Conclusions and future direction",
+    duration: "~1:00",
+    speech: `
+      <div class="speech-block">
+        <p class="speech-p">Let me bring it home. <span class="cue pause">PAUSE</span> This paper made five things clear.</p>
+        <p class="speech-p" style="margin-top:12px">Freeze drying is not a niche technique — it's a <span class="hl">precision tool</span> for managing drying stress, cutting shrinkage from 2% down to 0.25%. The MgO-spinel reaction is a masterclass in using <span class="hl">chemistry to do mechanical work</span> — an expansion that cancels a contraction. Process optimisation at 1550°C and high heating rates keeps total shrinkage below 0.5%. Combined, these push sintering yield to <span class="hl-g">90%</span>. And the whole process takes <span class="hl-g">10–18 days</span> instead of five months.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <p class="speech-p">Where does this go next? The authors themselves flag that <span class="hl">high-temperature mechanical properties</span> still need investigation. These cores sit inside a casting environment where molten superalloy is poured around them — the ceramic must survive not just sintering, but the brutal conditions of investment casting itself.</p>
+      </div>
+      <div class="divider"></div>
+      <div class="speech-block">
+        <div class="interact-box">
+          <div class="ib-label">🎤 Closing — Open the Floor</div>
+          <div class="ib-text">"What struck me most about this work is how beautifully it integrates additive manufacturing with classical ceramics processing — two worlds that don't often speak to each other. We'd love to hear your questions."</div>
+        </div>
+        <p class="speech-p"><span class="cue pause">PAUSE — THANK AUDIENCE</span> Thank you very much. I'm happy to take any questions, and so are Arnab and Adheesh.</p>
+      </div>
+    `,
+    tips: [
+      { icon: "🌊", text: "<strong>'Let me bring it home'</strong> signals you're wrapping up — the audience will refocus. Use this phrase." },
+      { icon: "💬", text: "Your personal reflection ('struck me most') humanises the ending. Say it genuinely, not robotically." },
+      { icon: "🙋", text: "After 'Thank you', make eye contact with different parts of the room before saying 'questions'." }
+    ]
+  }
+];
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let current = 0;
+let timerSeconds = 600;
+let timerRunning = false;
+let timerInterval = null;
+let tpMode = false;
+
+// ═══════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════
+function render() {
+  const s = slides[current];
+
+  // Speech panel
+  document.getElementById('speech-panel').innerHTML = `
+    <div class="slide-header">
+      <div class="slide-badge">Slide ${s.num}</div>
+      <div>
+        <div class="slide-title-big">${s.title}</div>
+        <div class="slide-subtitle">${s.subtitle}</div>
+      </div>
+    </div>
+    ${s.speech}
+  `;
+
+  // Tips panel
+  document.getElementById('tips-panel').innerHTML = s.tips.map(t => `
+    <div class="tip-card">
+      <div class="tip-icon">${t.icon}</div>
+      <div class="tip-text">${t.text}</div>
+    </div>
+  `).join('');
+
+  // Dots
+  document.querySelectorAll('.dot').forEach((d, i) => {
+    d.className = 'dot' + (i === current ? ' active' : i < current ? ' done' : '');
+  });
+
+  // Thumbs
+  document.getElementById('thumb-list').innerHTML = slides.map((sl, i) => `
+    <div class="slide-thumb ${i === current ? 'active' : i < current ? 'done' : ''}" onclick="goTo(${i})">
+      <div class="thumb-num">Slide ${sl.num}</div>
+      <div class="thumb-title">${sl.title}</div>
+      <div class="thumb-time">${sl.duration}</div>
+    </div>
+  `).join('');
+
+  // Time budget
+  document.getElementById('time-budget').innerHTML = slides.map((sl, i) => `
+    <div class="tb-row ${i === current ? 'active' : ''}">
+      <span class="tb-slide">${sl.num}. ${sl.title.split(' ').slice(0,3).join(' ')}…</span>
+      <span class="tb-dur">${sl.duration}</span>
+    </div>
+  `).join('');
+
+  // Progress
+  document.getElementById('progress-fill').style.width = `${((current + 1) / slides.length) * 100}%`;
+
+  // Counter
+  document.getElementById('slide-counter').textContent = `Slide ${current + 1} of ${slides.length}`;
+
+  // Buttons
+  document.getElementById('btn-prev').disabled = current === 0;
+  document.getElementById('btn-next').disabled = current === slides.length - 1;
+  document.getElementById('btn-next').textContent = current === slides.length - 1 ? '✓ Done' : 'Next →';
+
+  // Scroll to top
+  document.getElementById('content').scrollTop = 0;
+
+  // TP update
+  if (tpMode) renderTP();
+}
+
+function goTo(i) {
+  current = i;
+  render();
+}
+function nextSlide() { if (current < slides.length - 1) { current++; render(); } }
+function prevSlide() { if (current > 0) { current--; render(); } }
+
+// ═══════════════════════════════════════════════
+//  TIMER
+// ═══════════════════════════════════════════════
+function toggleTimer() {
+  timerRunning = !timerRunning;
+  const btn = document.getElementById('btn-start');
+  if (timerRunning) {
+    btn.textContent = '⏸ Pause';
+    btn.classList.add('active');
+    timerInterval = setInterval(() => {
+      timerSeconds--;
+      if (timerSeconds <= 0) { timerSeconds = 0; clearInterval(timerInterval); timerRunning = false; }
+      updateTimerDisplay();
+    }, 1000);
+  } else {
+    btn.textContent = '▶ Resume';
+    btn.classList.remove('active');
+    clearInterval(timerInterval);
+  }
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  timerRunning = false;
+  timerSeconds = 600;
+  document.getElementById('btn-start').textContent = '▶ Start Timer';
+  document.getElementById('btn-start').classList.remove('active');
+  updateTimerDisplay();
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerSeconds / 60);
+  const s = timerSeconds % 60;
+  const disp = document.getElementById('timer-display');
+  disp.textContent = `${m}:${String(s).padStart(2,'0')}`;
+  disp.className = timerSeconds <= 60 ? 'danger' : timerSeconds <= 120 ? 'warning' : '';
+}
+
+// ═══════════════════════════════════════════════
+//  FONT SIZE
+// ═══════════════════════════════════════════════
+function setFont(size) {
+  const c = document.getElementById('content');
+  c.className = size === 'normal' ? '' : size;
+}
+
+// ═══════════════════════════════════════════════
+//  TELEPROMPTER MODE
+// ═══════════════════════════════════════════════
+function renderTP() {
+  const s = slides[current];
+  // Strip HTML for teleprompter
+  const tmp = document.createElement('div');
+  tmp.innerHTML = s.speech;
+  // Remove cue tags and interact boxes for cleaner text
+  tmp.querySelectorAll('.cue, .ib-label').forEach(el => el.remove());
+  const text = tmp.innerText.replace(/\n{3,}/g, '\n\n').trim();
+  document.getElementById('tp-text').textContent = text;
+}
+
+function toggleTeleprompter() {
+  tpMode = !tpMode;
+  const overlay = document.getElementById('teleprompter-overlay');
+  overlay.classList.toggle('active', tpMode);
+  if (tpMode) renderTP();
+}
+
+function tpNext() { nextSlide(); renderTP(); }
+function tpPrev() { prevSlide(); renderTP(); }
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextSlide();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') prevSlide();
+  if (e.key === ' ') { e.preventDefault(); toggleTimer(); }
+  if (e.key === 'Escape' && tpMode) toggleTeleprompter();
+});
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
